@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ماسح المستمسكات</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0a6b5c">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{--bg:#f1f4f2;--ink:#10231f;--card:#fff;--line:#d3dcd9;--main:#0a6b5c;--mi:#fff;--soft:#e2eeeb}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1a18;--ink:#e8f2ef;--card:#172926;--line:#2c4540;--main:#35c2a9;--mi:#05211c;--soft:#21403a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Segoe UI",Tahoma,"Noto Naskh Arabic",sans-serif;padding-top:env(safe-area-inset-top)}
+header{padding:16px 16px 4px;max-width:780px;margin:auto}
+h1{margin:0;font-size:24px;letter-spacing:0}
+.sub{margin:2px 0 0;opacity:.75;font-size:14px}
+main{padding:6px 12px 100px;max-width:780px;margin:auto}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+button,select,input[type=number]{font:inherit;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px 12px;min-height:44px}
+button.main{background:var(--main);color:var(--mi);border-color:var(--main);font-weight:700}
+.big{flex:1}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin:10px 0}
+.panel label{display:flex;flex-direction:column;gap:4px;font-size:14px;flex:1;min-width:130px}
+.item{display:flex;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px;margin:8px 0}
+.th{flex:none;width:160px;padding:0;border:0;background:var(--soft);display:flex;flex-direction:column;align-items:center;border-radius:10px;overflow:hidden;min-height:112px}
+.th canvas{width:160px;height:112px}
+.th small{padding:2px;font-size:12px}
+.meta{flex:1;min-width:0}
+.meta b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+.tools{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px}
+.tools button,.tools select{padding:2px 8px;min-height:36px;font-size:14px}
+@media(max-width:520px){.item{flex-direction:column}.th{width:100%}.th canvas{width:100%;height:auto;aspect-ratio:160/112}}
+.pages canvas{width:100%;height:auto;background:#fff;border:1px solid var(--line);border-radius:6px;margin:8px 0;box-shadow:0 1px 5px #0003}
+.bar{position:fixed;bottom:0;inset-inline:0;display:flex;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line);z-index:5}
+.empty{text-align:center;padding:30px 10px;opacity:.75}
+input[type=file]{display:none}
+#st{position:fixed;top:calc(10px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);background:var(--main);color:var(--mi);padding:8px 16px;border-radius:20px;z-index:20;font-weight:700}
+#ed{position:fixed;inset:0;background:#0a1210;color:#eef;z-index:10;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+#ed[hidden]{display:none}
+.et{display:flex;justify-content:space-between;align-items:center;padding:8px 12px}
+.ec{flex:1;display:flex;align-items:center;justify-content:center;overflow:hidden}
+#ec{touch-action:none;max-width:100%}
+.eb{display:flex;gap:8px;flex-wrap:wrap;padding:10px 12px}
+.eb button,.eb select{flex:1;background:#1c2f2b;color:#eef;border-color:#385a53}
+.eb .main{background:#35c2a9;color:#05211c}
+button:focus-visible,select:focus-visible{outline:3px solid var(--main);outline-offset:2px}
+</style>
+</head>
+<body>
+<header><h1>ماسح المستمسكات</h1><p class="sub">قص ذكي وتصحيح للمنظور وترتيب للطباعة — يعمل بدون إنترنت</p></header>
+<main>
+<div class="row">
+  <button class="main big" id="bCam">تصوير</button>
+  <button class="main big" id="bFiles">اختيار صور</button>
+  <button class="big" id="bDir">فتح مجلد</button>
+  <input type="file" id="fCam" accept="image/*" capture="environment">
+  <input type="file" id="fFiles" accept="image/*" multiple>
+  <input type="file" id="fDir" accept="image/*" webkitdirectory multiple>
+</div>
+<div class="panel">
+  <div class="row">
+    <label>نوع المستمسك للصور الجديدة<select id="type"></select></label>
+    <label>التحسين للصور الجديدة<select id="filter"></select></label>
+  </div>
+  <div class="row">
+    <label>التباعد (مم)<input type="number" id="gap" value="4" min="0" max="30"></label>
+    <label>الهامش (مم)<input type="number" id="margin" value="10" min="0" max="30"></label>
+    <label>ترتيب الصفحة<select id="mode"><option value="flow">تعبئة تلقائية</option><option value="pair">وجه وظهر (تحت بعض)</option></select></label>
+  </div>
+</div>
+<div id="list"></div>
+<div id="pages" class="pages"></div>
+</main>
+<div class="bar">
+  <button class="main big" id="bPdf">حفظ PDF</button>
+  <button class="big" id="bShare">مشاركة / طباعة</button>
+  <button id="bClear">مسح</button>
+</div>
+<div id="st" hidden></div>
+
+<div id="ed" hidden>
+  <div class="et"><b>اسحب النقاط الأربع إلى زوايا المستمسك</b><button id="ex">إلغاء</button></div>
+  <div class="ec"><canvas id="ec"></canvas></div>
+  <div class="eb">
+    <button id="eAuto">كشف تلقائي</button><button id="eAll">الصورة كاملة</button>
+    <select id="eType"></select><button class="main" id="eOk">تطبيق</button>
+  </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id),PW=21,PH=29.7;
+const TYPES={id:{n:"بطاقة وطنية",a:85.6/54,w:8.56},pass:{n:"جواز سفر",a:125/88,w:12.5},a4:{n:"ورقة A4",a:210/297,w:19},photo:{n:"صورة شخصية",a:3.5/4.5,w:3.5},free:{n:"حر (حسب الشكل)",a:0,w:10}};
+const FILT=[["orig","أصلي"],["color","ملوّن محسّن"],["gray","رمادي"],["bw","أبيض وأسود"]];
+const tOpts=Object.entries(TYPES).map(([k,v])=>[k,v.n]);
+let items=[],t,ed={};
+const tick=()=>new Promise(r=>setTimeout(r));
+const later=()=>{clearTimeout(t);t=setTimeout(render,120)};
+const status=s=>{$("st").hidden=!s;$("st").textContent=s};
+const cl=(v,a=0,b=255)=>v<a?a:v>b?b:v;
+const mkc=(w,h)=>{const c=document.createElement("canvas");c.width=w;c.height=h;return c};
+
+/* ---------- كشف حدود المستند ---------- */
+const FULL=[[.03,.03],[.97,.03],[.97,.97],[.03,.97]];
+function detect(c){
+  const s=Math.min(1,220/Math.max(c.width,c.height)),w=Math.round(c.width*s),h=Math.round(c.height*s),n=w*h;
+  const t=mkc(w,h),x=t.getContext("2d",{willReadFrequently:true});x.filter="blur(1.5px)";x.drawImage(c,0,0,w,h);
+  const d=x.getImageData(0,0,w,h).data,bd=[];
+  for(let i=0;i<w;i++)bd.push(i,(h-1)*w+i);for(let j=0;j<h;j++)bd.push(j*w,j*w+w-1);
+  const B=[0,1,2].map(ch=>{const a=bd.map(p=>d[p*4+ch]).sort((u,v)=>u-v);return a[a.length>>1]});
+  const dist=new Uint8Array(n),hist=new Uint32Array(256);
+  for(let i=0;i<n;i++){const v=Math.min(255,Math.hypot(d[i*4]-B[0],d[i*4+1]-B[1],d[i*4+2]-B[2])/1.732|0);dist[i]=v;hist[v]++}
+  let sum=0,wB=0,sB=0,best=0,th=20;for(let i=0;i<256;i++)sum+=i*hist[i];
+  for(let i=0;i<256;i++){wB+=hist[i];const wF=n-wB;if(!wB)continue;if(!wF)break;sB+=i*hist[i];const v=wB*wF*(sB/wB-(sum-sB)/wF)**2;if(v>best){best=v;th=i}}
+  th=Math.max(th,14);
+  const lab=new Int32Array(n),st=new Int32Array(n);let bl=0,bs=0,L=0;
+  for(let i=0;i<n;i++){
+    if(lab[i]||dist[i]<=th)continue;L++;let sp=0,sz=0;st[sp++]=i;lab[i]=L;
+    while(sp){const p=st[--sp],px=p%w,py=p/w|0;sz++;
+      for(const q of [px>0?p-1:-1,px<w-1?p+1:-1,py>0?p-w:-1,py<h-1?p+w:-1])if(q>=0&&!lab[q]&&dist[q]>th){lab[q]=L;st[sp++]=q}}
+    if(sz>bs){bs=sz;bl=L}
+  }
+  if(bs<n*.08)return FULL.map(p=>[...p]);
+  let tl=1e9,br=-1e9,tr=-1e9,bL=1e9,P=[0,0,0,0].map(()=>[0,0]);
+  for(let i=0;i<n;i++)if(lab[i]===bl){const X=i%w,Y=i/w|0,a=X+Y,b=X-Y;
+    if(a<tl){tl=a;P[0]=[X,Y]}if(a>br){br=a;P[2]=[X,Y]}if(b>tr){tr=b;P[1]=[X,Y]}if(b<bL){bL=b;P[3]=[X,Y]}}
+  const q=P.map(p=>[(p[0]+.5)/w,(p[1]+.5)/h]),cx=q.reduce((u,p)=>u+p[0],0)/4,cy=q.reduce((u,p)=>u+p[1],0)/4;
+  const area=Math.abs(q[0][0]*q[1][1]-q[1][0]*q[0][1]+q[1][0]*q[2][1]-q[2][0]*q[1][1]+q[2][0]*q[3][1]-q[3][0]*q[2][1]+q[3][0]*q[0][1]-q[0][0]*q[3][1])/2;
+  if(area<.1)return FULL.map(p=>[...p]);
+  return q.map(p=>[p[0]+(cx-p[0])*.006,p[1]+(cy-p[1])*.006]);
+}
+
+/* ---------- تصحيح المنظور ---------- */
+function warp(it){
+  const T=TYPES[it.type],c=it.src,q=it.quad.map(p=>[p[0]*c.width,p[1]*c.height]),dd=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+  let W=(dd(q[0],q[1])+dd(q[3],q[2]))/2,H=(dd(q[0],q[3])+dd(q[1],q[2]))/2,P=q;
+  const A=T.a||W/H;
+  if(T.a&&(W>H)!==(A>1)){P=[q[3],q[0],q[1],q[2]];[W,H]=[H,W]}
+  const ow=Math.max(40,Math.round(Math.min(W,2400))),oh=Math.max(40,Math.round(T.a?ow/A:ow*H/W));
+  const [p0,p1,p2,p3]=P,sw=c.width,sh=c.height,S=c.getContext("2d").getImageData(0,0,sw,sh).data;
+  const dx1=p1[0]-p2[0],dx2=p3[0]-p2[0],dx3=p0[0]-p1[0]+p2[0]-p3[0],dy1=p1[1]-p2[1],dy2=p3[1]-p2[1],dy3=p0[1]-p1[1]+p2[1]-p3[1],den=dx1*dy2-dx2*dy1;
+  const g=den?(dx3*dy2-dx2*dy3)/den:0,h=den?(dx1*dy3-dx3*dy1)/den:0;
+  const a=p1[0]-p0[0]+g*p1[0],b=p3[0]-p0[0]+h*p3[0],c0=p0[0],d=p1[1]-p0[1]+g*p1[1],e=p3[1]-p0[1]+h*p3[1],f=p0[1];
+  const o=mkc(ow,oh),ox=o.getContext("2d"),im=ox.createImageData(ow,oh),D=im.data;
+  for(let y=0;y<oh;y++){const v=(y+.5)/oh;
+    for(let x=0;x<ow;x++){
+      const u=(x+.5)/ow,k=g*u+h*v+1,X=(a*u+b*v+c0)/k-.5,Y=(d*u+e*v+f)/k-.5,xi=Math.floor(X),yi=Math.floor(Y),fx=X-xi,fy=Y-yi;
+      const X0=cl(xi,0,sw-1),X1=cl(xi+1,0,sw-1),Y0=cl(yi,0,sh-1),Y1=cl(yi+1,0,sh-1),
+        i00=(Y0*sw+X0)*4,i10=(Y0*sw+X1)*4,i01=(Y1*sw+X0)*4,i11=(Y1*sw+X1)*4,i=(y*ow+x)*4;
+      for(let ch=0;ch<3;ch++)D[i+ch]=S[i00+ch]*(1-fx)*(1-fy)+S[i10+ch]*fx*(1-fy)+S[i01+ch]*(1-fx)*fy+S[i11+ch]*fx*fy;
+      D[i+3]=255;
+    }}
+  ox.putImageData(im,0,0);return o;
+}
+
+/* ---------- التحسين ---------- */
+function filt(c,m){
+  const x=c.getContext("2d"),im=x.getImageData(0,0,c.width,c.height),d=im.data,n=c.width*c.height,hi=new Uint32Array(256);
+  const lu=i=>d[i]*.299+d[i+1]*.587+d[i+2]*.114;
+  for(let i=0;i<n;i++)hi[lu(i*4)|0]++;
+  let s=0,lo=0,up=255;
+  for(let i=0;i<256;i++){s+=hi[i];if(s>n*.01){lo=i;break}}
+  s=0;for(let i=255;i>=0;i--){s+=hi[i];if(s>n*.03){up=i;break}}
+  const k=255/Math.max(50,up-lo);
+  if(m==="bw"){
+    const bw=Math.max(8,c.width>>4),bh=Math.max(8,c.height>>4),sm=mkc(bw,bh);sm.getContext("2d").drawImage(c,0,0,bw,bh);
+    const bl=mkc(c.width,c.height),bx=bl.getContext("2d");bx.imageSmoothingQuality="high";bx.drawImage(sm,0,0,c.width,c.height);
+    const B=bx.getImageData(0,0,c.width,c.height).data;
+    for(let i=0;i<n*4;i+=4){const r=lu(i)/(B[i]*.299+B[i+1]*.587+B[i+2]*.114+1),v=cl((r-.86)*9,0,1)*255;d[i]=d[i+1]=d[i+2]=v}
+  }else for(let i=0;i<n*4;i+=4){
+    if(m==="gray"){const v=cl((lu(i)-lo)*k);d[i]=d[i+1]=d[i+2]=v}
+    else for(let ch=0;ch<3;ch++)d[i+ch]=cl((d[i+ch]-lo)*k);
+  }
+  x.putImageData(im,0,0);return c;
+}
+function process(it){
+  const key=JSON.stringify([it.quad,it.type,it.rot,it.filter]);if(it.key===key)return it.cv;
+  let c=warp(it);
+  if(it.rot){const r=it.rot%2,o=mkc(r?c.height:c.width,r?c.width:c.height),x=o.getContext("2d");x.translate(o.width/2,o.height/2);x.rotate(it.rot*Math.PI/2);x.drawImage(c,-c.width/2,-c.height/2);c=o}
+  if(it.filter!=="orig")c=filt(c,it.filter);
+  it.key=key;return it.cv=c;
+}
+
+/* ---------- تحميل الصور ---------- */
+async function load(files){
+  const list=[...files].filter(f=>f.type.startsWith("image/")).sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));
+  let k=0;
+  for(const f of list){
+    status("جارٍ المعالجة "+(++k)+" / "+list.length);await tick();
+    const img=await new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=URL.createObjectURL(f)});
+    if(!img)continue;
+    const s=Math.min(1,3000/Math.max(img.naturalWidth,img.naturalHeight)),c=mkc(Math.round(img.naturalWidth*s),Math.round(img.naturalHeight*s));
+    c.getContext("2d").drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(img.src);
+    items.push({name:f.name,src:c,type:$("type").value,filter:$("filter").value,rot:0,w:null,copies:1,quad:detect(c)});
+    await tick();
+  }
+  status("");render();
+}
+
+/* ---------- محرر القص اليدوي ---------- */
+const ec=$("ec");let dr=-1;
+function openEd(i){ed.it=items[i];ed.q=ed.it.quad.map(p=>[...p]);$("eType").value=ed.it.type;$("ed").hidden=false;
+  const c=ed.it.src,s=Math.min((innerWidth-8)/c.width,(innerHeight-170)/c.height);ec.width=Math.round(c.width*s);ec.height=Math.round(c.height*s);drawEd()}
+function drawEd(){
+  const x=ec.getContext("2d"),W=ec.width,H=ec.height;x.drawImage(ed.it.src,0,0,W,H);
+  x.beginPath();ed.q.forEach((p,i)=>x[i?"lineTo":"moveTo"](p[0]*W,p[1]*H));x.closePath();
+  x.fillStyle="rgba(53,194,169,.2)";x.fill();x.lineWidth=2.5;x.strokeStyle="#35e0c0";x.stroke();
+  ed.q.forEach(p=>{x.beginPath();x.arc(p[0]*W,p[1]*H,14,0,7);x.fillStyle="rgba(255,255,255,.9)";x.fill();x.stroke()});
+}
+const pos=e=>{const r=ec.getBoundingClientRect();return[(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height,r]};
+ec.onpointerdown=e=>{const[x,y,r]=pos(e);let b=1e9;dr=-1;
+  ed.q.forEach((p,i)=>{const d=Math.hypot((p[0]-x)*r.width,(p[1]-y)*r.height);if(d<b){b=d;dr=i}});
+  if(b>70)dr=-1;else ec.setPointerCapture(e.pointerId)};
+ec.onpointermove=e=>{if(dr<0)return;const[x,y]=pos(e);ed.q[dr]=[cl(x,0,1),cl(y,0,1)];drawEd()};
+ec.onpointerup=ec.onpointercancel=()=>dr=-1;
+$("eAuto").onclick=()=>{ed.q=detect(ed.it.src);drawEd()};
+$("eAll").onclick=()=>{ed.q=FULL.map(p=>[...p]);drawEd()};
+$("ex").onclick=()=>$("ed").hidden=true;
+$("eOk").onclick=()=>{ed.it.quad=ed.q;ed.it.type=$("eType").value;$("ed").hidden=true;render()};
+
+/* ---------- ترتيب الصفحات ---------- */
+function layout(){
+  const m=+$("margin").value/10,g=+$("gap").value/10,mw=PW-2*m,mh=PH-2*m,seq=[];
+  items.forEach(it=>{for(let i=0;i<it.copies;i++)seq.push(it)});
+  const ds=seq.map(it=>{const c=process(it);let w=Math.min(it.w||TYPES[it.type].w,mw),h=w*c.height/c.width;if(h>mh){h=mh;w=h*c.width/c.height}return{it,w,h,x:0,y:0}});
+  const cells=[];
+  if($("mode").value==="pair"){
+    for(let i=0;i<ds.length;i+=2){const a=ds[i],b=ds[i+1],cw=Math.max(a.w,b?b.w:0);
+      a.x=(cw-a.w)/2;if(b){b.x=(cw-b.w)/2;b.y=a.h+g}
+      cells.push({w:cw,h:b?a.h+g+b.h:a.h,p:b?[a,b]:[a]})}
+  }else ds.forEach(d=>cells.push({w:d.w,h:d.h,p:[d]}));
+  const pages=[[]];let row=[],rw=0,py=m;
+  const flush=()=>{if(!row.length)return;const rh=Math.max(...row.map(c=>c.h));
+    if(py+rh>PH-m&&pages[pages.length-1].length){pages.push([]);py=m}
+    let x=(PW-rw)/2;row.forEach(c=>{c.p.forEach(o=>pages[pages.length-1].push({it:o.it,x:x+o.x,y:py+o.y,w:o.w,h:o.h}));x+=c.w+g});
+    py+=rh+g;row=[];rw=0};
+  cells.forEach(c=>{if(rw&&rw+g+c.w>mw)flush();row.push(c);rw+=(rw?g:0)+c.w});flush();
+  return pages.filter(p=>p.length);
+}
+function draw(page,ppc){
+  const c=mkc(Math.round(PW*ppc),Math.round(PH*ppc)),x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.imageSmoothingQuality="high";
+  page.forEach(o=>x.drawImage(process(o.it),o.x*ppc,o.y*ppc,o.w*ppc,o.h*ppc));return c;
+}
+
+/* ---------- الواجهة ---------- */
+const mk=(tag,txt,fn)=>{const e=document.createElement(tag);if(txt)e.textContent=txt;if(fn)e.onclick=fn;return e};
+const sel=(o,v,fn)=>{const e=document.createElement("select");o.forEach(([k,n])=>e.add(new Option(n,k)));e.value=v;e.onchange=()=>fn(e.value);return e};
+function render(){
+  const L=$("list");L.innerHTML="";
+  if(!items.length){L.innerHTML='<div class="empty">لا توجد مستمسكات بعد.<br>اضغط «تصوير» أو «اختيار صور» وسيُقص كل مستمسك تلقائياً.</div>';$("pages").innerHTML="";return}
+  items.forEach((it,i)=>{
+    const d=mk("div");d.className="item";
+    const src=process(it),cv=mkc(160,112),s=Math.min(160/src.width,112/src.height);
+    cv.getContext("2d").drawImage(src,(160-src.width*s)/2,(112-src.height*s)/2,src.width*s,src.height*s);
+    const th=mk("button",null,()=>openEd(i));th.className="th";th.append(cv,mk("small","اضغط لضبط القص"));
+    const mt=mk("div");mt.className="meta";mt.append(mk("b",it.name));
+    const T=mk("div");T.className="tools";
+    T.append(sel(tOpts,it.type,v=>{it.type=v;later()}),sel(FILT,it.filter,v=>{it.filter=v;render()}),
+      mk("button","⟳ تدوير",()=>{it.rot=(it.rot+1)%4;render()}),
+      sel([["","الحجم: تلقائي"],...[3.5,5,8.56,10,12.5,14,19].map(v=>[v,v+" سم"])],it.w?String(it.w):"",v=>{it.w=v?+v:null;later()}),
+      sel(Array.from({length:10},(_,k)=>[k+1,"نسخ: "+(k+1)]),it.copies,v=>{it.copies=+v;later()}),
+      mk("button","↑",()=>{if(i){[items[i-1],items[i]]=[items[i],items[i-1]];render()}}),
+      mk("button","✕",()=>{items.splice(i,1);render()}));
+    mt.append(T);d.append(th,mt);L.append(d);
+  });
+  const P=$("pages");P.innerHTML="";layout().forEach(pg=>P.append(draw(pg,38)));
+}
+
+/* ---------- PDF ---------- */
+function buildPdf(){
+  const pgs=layout().map(p=>draw(p,118.11)),enc=new TextEncoder(),parts=[],offs=[];let len=0;
+  const put=b=>{const u=typeof b==="string"?enc.encode(b):b;parts.push(u);len+=u.length};
+  const obj=(n,fn)=>{offs[n]=len;put(n+" 0 obj\n");fn();put("\nendobj\n")};
+  put("%PDF-1.4\n");const N=pgs.length;
+  obj(1,()=>put("<</Type/Catalog/Pages 2 0 R>>"));
+  obj(2,()=>put("<</Type/Pages/Kids["+pgs.map((_,i)=>(3+i*3)+" 0 R").join(" ")+"]/Count "+N+">>"));
+  pgs.forEach((c,i)=>{
+    const b=3+i*3,j=Uint8Array.from(atob(c.toDataURL("image/jpeg",.92).split(",")[1]),ch=>ch.charCodeAt(0)),cs="q 595.28 0 0 841.89 0 0 cm /I Do Q";
+    obj(b,()=>put("<</Type/Page/Parent 2 0 R/MediaBox[0 0 595.28 841.89]/Resources<</XObject<</I "+(b+2)+" 0 R>>>>/Contents "+(b+1)+" 0 R>>"));
+    obj(b+1,()=>put("<</Length "+cs.length+">>\nstream\n"+cs+"\nendstream"));
+    obj(b+2,()=>{put("<</Type/XObject/Subtype/Image/Width "+c.width+"/Height "+c.height+"/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length "+j.length+">>\nstream\n");put(j);put("\nendstream")});
+  });
+  const xr=len,tot=3+N*3;let x="xref\n0 "+tot+"\n0000000000 65535 f \n";
+  for(let i=1;i<tot;i++)x+=String(offs[i]).padStart(10,"0")+" 00000 n \n";
+  put(x+"trailer\n<</Size "+tot+"/Root 1 0 R>>\nstartxref\n"+xr+"\n%%EOF");
+  return new Blob(parts,{type:"application/pdf"});
+}
+const stamp=()=>{const d=new Date();return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate()+"_"+d.getHours()+d.getMinutes()};
+async function exp(fn){if(!items.length)return;status("جارٍ تجهيز الملف…");await tick();await tick();try{await fn(buildPdf())}finally{status("")}}
+
+[["type",tOpts],["eType",tOpts],["filter",FILT]].forEach(([id,o])=>o.forEach(([k,n])=>$(id).add(new Option(n,k))));
+$("type").value="id";$("filter").value="color";
+$("bCam").onclick=()=>$("fCam").click();$("bFiles").onclick=()=>$("fFiles").click();$("bDir").onclick=()=>$("fDir").click();
+["fCam","fFiles","fDir"].forEach(id=>$(id).onchange=e=>{load(e.target.files);e.target.value=""});
+["gap","margin","mode"].forEach(k=>$(k).oninput=later);
+$("bClear").onclick=()=>{if(items.length&&confirm("مسح كل الصور؟")){items=[];render()}};
+$("bPdf").onclick=()=>exp(b=>{const a=mk("a");a.href=URL.createObjectURL(b);a.download="مستمسكات_"+stamp()+".pdf";a.click()});
+$("bShare").onclick=()=>exp(async b=>{const f=new File([b],"documents_"+stamp()+".pdf",{type:"application/pdf"});
+  try{if(navigator.canShare&&navigator.canShare({files:[f]}))await navigator.share({files:[f]});else{const a=mk("a");a.href=URL.createObjectURL(b);a.download=f.name;a.click()}}catch(e){}});
+render();
+if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+</script>
+</body>
+</html>
